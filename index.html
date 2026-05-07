@@ -1,0 +1,896 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hadoop — WordCount Guide</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Syne:wght@400;700;800&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      :root {
+        --bg: #0b0f0e;
+        --surface: #111714;
+        --surface2: #172018;
+        --border: #1f2e22;
+        --accent: #39ff7a;
+        --accent2: #00e5c0;
+        --accent3: #ffcc00;
+        --dim: #3d5c45;
+        --text: #d4f0db;
+        --muted: #7aab85;
+        --code-bg: #0d1a10;
+        --blue-bg: #0d1620;
+        --blue-border: #1a3550;
+        --blue-accent: #4dc3ff;
+        --radius: 6px;
+      }
+
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--text);
+        font-family: "Syne", sans-serif;
+        min-height: 100vh;
+        overflow-x: hidden;
+      }
+
+      /* Background grid texture */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(57, 255, 122, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(57, 255, 122, 0.03) 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      .container {
+        position: relative;
+        z-index: 1;
+        max-width: 860px;
+        margin: 0 auto;
+        padding: 60px 24px 80px;
+      }
+
+      /* HEADER */
+      header {
+        margin-bottom: 56px;
+        border-left: 3px solid var(--accent);
+        padding-left: 20px;
+      }
+
+      .tag {
+        font-family: "Share Tech Mono", monospace;
+        font-size: 11px;
+        color: var(--accent);
+        letter-spacing: 0.2em;
+        text-transform: uppercase;
+        margin-bottom: 10px;
+      }
+
+      h1 {
+        font-size: clamp(2rem, 5vw, 3.2rem);
+        font-weight: 800;
+        line-height: 1.1;
+        color: #fff;
+        letter-spacing: -0.02em;
+      }
+
+      h1 span {
+        color: var(--accent);
+      }
+
+      .subtitle {
+        margin-top: 12px;
+        color: var(--muted);
+        font-size: 15px;
+        font-weight: 400;
+      }
+
+      /* SESSION BADGES */
+      .sessions {
+        display: flex;
+        gap: 12px;
+        flex-wrap: wrap;
+        margin-bottom: 48px;
+      }
+
+      .session-badge {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 18px;
+        border-radius: var(--radius);
+        font-family: "Share Tech Mono", monospace;
+        font-size: 13px;
+        flex: 1;
+        min-width: 240px;
+      }
+
+      .session-badge.black {
+        background: #111;
+        border: 1px solid #333;
+        color: #eee;
+      }
+
+      .session-badge.blue {
+        background: var(--blue-bg);
+        border: 1px solid var(--blue-border);
+        color: var(--blue-accent);
+      }
+
+      .session-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+        flex-shrink: 0;
+      }
+
+      .session-badge.black .session-dot {
+        background: #888;
+      }
+      .session-badge.blue .session-dot {
+        background: var(--blue-accent);
+        box-shadow: 0 0 6px var(--blue-accent);
+      }
+
+      .session-label {
+        font-size: 10px;
+        opacity: 0.5;
+        display: block;
+        margin-top: 1px;
+        font-family: "Share Tech Mono", monospace;
+      }
+
+      /* STEPS */
+      .steps {
+        display: flex;
+        flex-direction: column;
+        gap: 20px;
+      }
+
+      .step {
+        background: var(--surface);
+        border: 1px solid var(--border);
+        border-radius: 8px;
+        overflow: hidden;
+        opacity: 0;
+        transform: translateY(16px);
+        animation: fadeUp 0.5s forwards;
+      }
+
+      @keyframes fadeUp {
+        to {
+          opacity: 1;
+          transform: translateY(0);
+        }
+      }
+
+      .step:nth-child(1) {
+        animation-delay: 0.05s;
+      }
+      .step:nth-child(2) {
+        animation-delay: 0.1s;
+      }
+      .step:nth-child(3) {
+        animation-delay: 0.15s;
+      }
+      .step:nth-child(4) {
+        animation-delay: 0.2s;
+      }
+      .step:nth-child(5) {
+        animation-delay: 0.25s;
+      }
+      .step:nth-child(6) {
+        animation-delay: 0.3s;
+      }
+      .step:nth-child(7) {
+        animation-delay: 0.35s;
+      }
+      .step:nth-child(8) {
+        animation-delay: 0.4s;
+      }
+      .step:nth-child(9) {
+        animation-delay: 0.45s;
+      }
+      .step:nth-child(10) {
+        animation-delay: 0.5s;
+      }
+      .step:nth-child(11) {
+        animation-delay: 0.55s;
+      }
+      .step:nth-child(12) {
+        animation-delay: 0.6s;
+      }
+
+      .step-header {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        padding: 16px 20px;
+        cursor: pointer;
+        user-select: none;
+        transition: background 0.2s;
+      }
+
+      .step-header:hover {
+        background: var(--surface2);
+      }
+
+      .step-number {
+        font-family: "Share Tech Mono", monospace;
+        font-size: 11px;
+        color: var(--accent);
+        background: rgba(57, 255, 122, 0.08);
+        border: 1px solid rgba(57, 255, 122, 0.2);
+        border-radius: 4px;
+        padding: 2px 7px;
+        flex-shrink: 0;
+        letter-spacing: 0.05em;
+      }
+
+      .step-title {
+        font-size: 14px;
+        font-weight: 700;
+        color: #fff;
+        flex: 1;
+      }
+
+      .step-chevron {
+        color: var(--dim);
+        font-size: 18px;
+        transition: transform 0.25s;
+        flex-shrink: 0;
+      }
+
+      .step.open .step-chevron {
+        transform: rotate(90deg);
+      }
+
+      .step-body {
+        display: none;
+        padding: 0 20px 18px;
+        border-top: 1px solid var(--border);
+      }
+
+      .step.open .step-body {
+        display: block;
+      }
+
+      .step-desc {
+        font-size: 13.5px;
+        color: var(--muted);
+        margin-top: 14px;
+        margin-bottom: 14px;
+        line-height: 1.65;
+        font-weight: 400;
+      }
+
+      /* TERMINAL BLOCK */
+      .terminal {
+        background: var(--code-bg);
+        border: 1px solid var(--border);
+        border-radius: 6px;
+        overflow: hidden;
+        margin-top: 12px;
+      }
+
+      .terminal-bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 8px 12px;
+        background: #0f1c12;
+        border-bottom: 1px solid var(--border);
+      }
+
+      .terminal-dots {
+        display: flex;
+        gap: 6px;
+      }
+
+      .terminal-dots span {
+        width: 10px;
+        height: 10px;
+        border-radius: 50%;
+      }
+
+      .dot-r {
+        background: #ff5f57;
+      }
+      .dot-y {
+        background: #febc2e;
+      }
+      .dot-g {
+        background: #28c840;
+      }
+
+      .terminal-label {
+        font-family: "Share Tech Mono", monospace;
+        font-size: 10px;
+        color: var(--dim);
+        letter-spacing: 0.1em;
+      }
+
+      .copy-btn {
+        background: none;
+        border: 1px solid var(--dim);
+        color: var(--dim);
+        font-family: "Share Tech Mono", monospace;
+        font-size: 10px;
+        padding: 3px 9px;
+        border-radius: 3px;
+        cursor: pointer;
+        transition: all 0.2s;
+        letter-spacing: 0.05em;
+      }
+
+      .copy-btn:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+      }
+
+      .copy-btn.copied {
+        border-color: var(--accent2);
+        color: var(--accent2);
+      }
+
+      .terminal-code {
+        padding: 16px 18px;
+        font-family: "Share Tech Mono", monospace;
+        font-size: 13px;
+        color: var(--accent);
+        line-height: 1.7;
+        white-space: pre;
+        overflow-x: auto;
+      }
+
+      .terminal-code .prompt {
+        color: var(--dim);
+      }
+
+      /* Note block */
+      .note {
+        display: flex;
+        gap: 10px;
+        background: rgba(57, 255, 122, 0.04);
+        border: 1px solid rgba(57, 255, 122, 0.12);
+        border-radius: 6px;
+        padding: 12px 14px;
+        margin-top: 12px;
+        font-size: 12.5px;
+        color: var(--muted);
+        font-family: "Share Tech Mono", monospace;
+        line-height: 1.6;
+      }
+
+      .note-icon {
+        flex-shrink: 0;
+        color: var(--accent3);
+      }
+
+      /* WinSCP highlight */
+      .winscp {
+        display: inline-block;
+        background: rgba(0, 229, 192, 0.08);
+        border: 1px solid rgba(0, 229, 192, 0.2);
+        color: var(--accent2);
+        font-family: "Share Tech Mono", monospace;
+        font-size: 12px;
+        padding: 1px 7px;
+        border-radius: 4px;
+      }
+
+      /* Footer */
+      footer {
+        margin-top: 60px;
+        text-align: center;
+        font-family: "Share Tech Mono", monospace;
+        font-size: 11px;
+        color: var(--dim);
+        letter-spacing: 0.1em;
+      }
+
+      footer span {
+        color: var(--accent);
+      }
+
+      /* Scrollbar */
+      ::-webkit-scrollbar {
+        width: 6px;
+        height: 6px;
+      }
+      ::-webkit-scrollbar-track {
+        background: var(--bg);
+      }
+      ::-webkit-scrollbar-thumb {
+        background: var(--border);
+        border-radius: 3px;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <header>
+        <p class="tag">// hadoop · mapreduce · wordcount</p>
+        <h1>Guía de <span>WordCount</span><br />en Hadoop</h1>
+        <p class="subtitle">
+          12 pasos para ejecutar un análisis de frecuencia de palabras con
+          MapReduce.
+        </p>
+      </header>
+
+      <!-- Session badges -->
+      <div class="sessions">
+        <div class="session-badge black">
+          <span class="session-dot"></span>
+          <div>
+            <strong>/home/hadoop</strong>
+            <span class="session-label">Pantalla Negra — sesión principal</span>
+          </div>
+        </div>
+        <div class="session-badge blue">
+          <span class="session-dot"></span>
+          <div>
+            <strong>/opt/hadoop/hadoop-2.7.7/share/hadoop/mapreduce</strong>
+            <span class="session-label"
+              >Pantalla Azul — directorio MapReduce</span
+            >
+          </div>
+        </div>
+      </div>
+
+      <!-- STEPS -->
+      <div class="steps">
+        <!-- 1 -->
+        <div class="step open">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">01</span>
+            <span class="step-title"
+              >Tener ambas sesiones de Hadoop abiertas</span
+            >
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Antes de comenzar, asegúrate de tener dos terminales abiertas con
+              las siguientes rutas activas:
+            </p>
+            <div class="note">
+              <span class="note-icon">⬛</span>
+              <span
+                ><strong>Pantalla negra</strong> — ubicada en
+                <code>/home/hadoop</code></span
+              >
+            </div>
+            <div
+              class="note"
+              style="
+                margin-top: 8px;
+                background: rgba(0, 229, 192, 0.04);
+                border-color: rgba(0, 229, 192, 0.15);
+              "
+            >
+              <span class="note-icon" style="color: var(--blue-accent)"
+                >🟦</span
+              >
+              <span
+                ><strong>Pantalla azul</strong> — ubicada en
+                <code
+                  >/opt/hadoop/hadoop-2.7.7/share/hadoop/mapreduce</code
+                ></span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- 2 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">02</span>
+            <span class="step-title">Encender los servicios de Hadoop</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Inicia los daemons de HDFS y YARN desde la pantalla negra.
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">bash</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">
+                <span class="prompt">$ </span>start-dfs.sh
+                <span class="prompt">$ </span>start-yarn.sh
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">03</span>
+            <span class="step-title">Pasar el archivo con WinSCP</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Transfiere el archivo proporcionado por el profesor al servidor
+              usando <span class="winscp">WinSCP</span>. El destino debe ser la
+              carpeta <code>/home/hadoop/</code>.
+            </p>
+            <div class="note">
+              <span class="note-icon">💡</span>
+              <span
+                >Abre WinSCP, conéctate al servidor de Hadoop y arrastra el
+                archivo hacia el directorio <code>/home/hadoop/</code>.</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- 4 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">04</span>
+            <span class="step-title">Crear la carpeta del round en HDFS</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Crea el directorio correspondiente al round dentro del sistema de
+              archivos distribuido de Hadoop (HDFS).
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">bash</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">
+                <span class="prompt">$ </span>hdfs dfs -mkdir
+                /roundCorrespondiente
+              </div>
+            </div>
+            <div class="note" style="margin-top: 10px">
+              <span class="note-icon">⚠</span>
+              <span
+                >Sustituye <code>roundCorrespondiente</code> por el nombre real
+                del round (ej. <code>round1</code>).</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- 5 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">05</span>
+            <span class="step-title">Subir el archivo a HDFS</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Copia el archivo de texto desde el sistema local hacia la carpeta
+              que creaste en HDFS.
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">bash</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">
+                <span class="prompt">$ </span>hdfs dfs -put nombreDelArchivo.txt
+                /roundCorrespondiente
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">06</span>
+            <span class="step-title">Ejecutar el WordCount</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Lanza el job de MapReduce desde la
+              <strong style="color: var(--blue-accent)">pantalla azul</strong>.
+              Este comando procesa el archivo de entrada y escribe los
+              resultados en la carpeta de salida.
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">bash · pantalla azul</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">
+                <span class="prompt">$ </span>hadoop jar
+                hadoop-mapreduce-examples-2.7.7.jar wordcount \
+                /roundCorrespondiente/nombreDelArchivo.txt \
+                /salidaCorrespondiente
+              </div>
+            </div>
+            <div class="note" style="margin-top: 10px">
+              <span class="note-icon">💡</span>
+              <span
+                >La carpeta de salida (<code>/salidaCorrespondiente</code>) no
+                debe existir previamente; Hadoop la crea automáticamente.</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- 7 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">07</span>
+            <span class="step-title">Verificar el archivo de salida</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Confirma que el job terminó correctamente listando el contenido de
+              la carpeta de salida en HDFS.
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">bash</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">
+                <span class="prompt">$ </span>hdfs dfs -ls
+                /salidaCorrespondiente
+              </div>
+            </div>
+            <div class="note" style="margin-top: 10px">
+              <span class="note-icon">✔</span>
+              <span
+                >Debes ver el archivo <code>part-r-00000</code> en la lista. Si
+                aparece, el WordCount fue exitoso.</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- 8 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">08</span>
+            <span class="step-title">Descargar el archivo de resultados</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Descarga el archivo <code>part-r-00000</code> desde HDFS al
+              directorio local <code>/home/hadoop</code>.
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">bash</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">
+                <span class="prompt">$ </span>hdfs dfs -get
+                /salidaCorrespondiente/part-r-00000
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 9 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">09</span>
+            <span class="step-title">Abrir el archivo con vi</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Abre el archivo de resultados en el editor <code>vi</code> para
+              consultar las frecuencias de palabras.
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">bash</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">
+                <span class="prompt">$ </span>vi part-r-00000
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 10 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">10</span>
+            <span class="step-title">Buscar una palabra en vi</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Dentro de <code>vi</code>, usa la búsqueda para encontrar
+              rápidamente cualquier palabra.
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">vi · modo normal</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">/palabra</div>
+            </div>
+            <div class="note" style="margin-top: 10px">
+              <span class="note-icon">💡</span>
+              <span
+                >Presiona <code>Enter</code> para buscar. Usa
+                <code>n</code> para ir a la siguiente ocurrencia y
+                <code>N</code> para la anterior.</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- 11 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">11</span>
+            <span class="step-title">Salir de vi</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">Cierra el editor sin guardar cambios.</p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">vi · modo comando</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">:q!</div>
+            </div>
+            <div class="note" style="margin-top: 10px">
+              <span class="note-icon">⚠</span>
+              <span
+                ><code>:q!</code> fuerza la salida descartando cualquier cambio
+                accidental. Si solo quieres salir sin modificaciones, también
+                puedes usar <code>:q</code>.</span
+              >
+            </div>
+          </div>
+        </div>
+
+        <!-- 12 -->
+        <div class="step">
+          <div class="step-header" onclick="toggle(this)">
+            <span class="step-number">12</span>
+            <span class="step-title">Eliminar el archivo local</span>
+            <span class="step-chevron">›</span>
+          </div>
+          <div class="step-body">
+            <p class="step-desc">
+              Limpia el directorio local eliminando el archivo
+              <code>part-r-00000</code> de <code>/home/hadoop</code>.
+            </p>
+            <div class="terminal">
+              <div class="terminal-bar">
+                <div class="terminal-dots">
+                  <span class="dot-r"></span><span class="dot-y"></span
+                  ><span class="dot-g"></span>
+                </div>
+                <span class="terminal-label">bash</span>
+                <button class="copy-btn" onclick="copyCode(this)">
+                  COPIAR
+                </button>
+              </div>
+              <div class="terminal-code">
+                <span class="prompt">$ </span>rm part-r-00000
+              </div>
+            </div>
+            <div class="note" style="margin-top: 10px">
+              <span class="note-icon">✔</span>
+              <span
+                >¡Listo! El proceso de WordCount ha concluido. Los resultados
+                permanecen en HDFS en <code>/salidaCorrespondiente</code>.</span
+              >
+            </div>
+          </div>
+        </div>
+      </div>
+      <!-- end steps -->
+
+      <footer>
+        <p>hadoop-2.7.7 · mapreduce · <span>wordcount</span></p>
+      </footer>
+    </div>
+
+    <script>
+      function toggle(header) {
+        const step = header.parentElement;
+        step.classList.toggle("open");
+      }
+
+      function copyCode(btn) {
+        const code = btn.closest(".terminal").querySelector(".terminal-code");
+        // Strip prompt characters
+        const text = code.innerText.replace(/^\$ /gm, "").trim();
+        navigator.clipboard.writeText(text).then(() => {
+          btn.textContent = "COPIADO";
+          btn.classList.add("copied");
+          setTimeout(() => {
+            btn.textContent = "COPIAR";
+            btn.classList.remove("copied");
+          }, 2000);
+        });
+      }
+    </script>
+  </body>
+</html>
